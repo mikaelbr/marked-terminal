@@ -63,6 +63,20 @@ describe('Renderer', () => {
     expect(render(text, plainOptions).trim()).toBe(expected);
   });
 
+  it('should not change code blocks inside list items', () => {
+    const code = 'a :heart: &lt; &amp;';
+    expect(
+      render(`- x\n\n  \`\`\`\n  ${code}\n  \`\`\``, plainOptions)
+    ).toContain(code);
+    expect(
+      render(`- x\n  \`\`\`\n  ${code}\n  \`\`\``, plainOptions)
+    ).toContain(code);
+  });
+
+  it('should not translate emojis inside codespans in loose list items', () => {
+    expect(render('- x\n\n  Some `:+1:`', plainOptions)).toContain(':+1:');
+  });
+
   it('should not translate emojis inside codespans', () => {
     expect(render('Some `:+1:`', plainOptions)).toContain(':+1:');
   });
