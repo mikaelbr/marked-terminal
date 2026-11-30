@@ -198,7 +198,7 @@ const defaultOptions = {
   text: (s) => s,
 
   // Formats the bulletpoints and numbers for lists
-  list: function (body, ordered, indent) {/* ... */},
+  list: function (body, ordered, indent, start) {/* ... */},
 
   // Reflow and print-out width
   width: 80, // only applicable when reflow is true

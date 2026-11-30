@@ -12,7 +12,12 @@ export { defaultSheet } from './highlight.ts';
 export type { ImageOptions, ImageProtocol } from './images/index.ts';
 export type { StyleFn } from './style.ts';
 
-export type ListFn = (body: string, ordered: boolean, indent: string) => string;
+export type ListFn = (
+  body: string,
+  ordered: boolean,
+  indent: string,
+  start?: number
+) => string;
 export type ImageFn = (
   href: string,
   title: string | null | undefined,
@@ -224,8 +229,9 @@ export function markedTerminal(
       // Top-level lists aren't indented, their markers set them apart
       const nested = listMarkerWidth > 0;
       if (nested) listIndent += tab.length;
+      const start = listStart(token.start);
       listMarkerWidth = token.ordered
-        ? numberedPoint(token.items.length).length
+        ? numberedPoint(start + token.items.length - 1).length
         : BULLET_POINT.length;
 
       let body = '';
@@ -235,7 +241,7 @@ export function markedTerminal(
 
       listIndent = parentIndent;
       listMarkerWidth = parentMarkerWidth;
-      body = o.list(body, token.ordered, tab);
+      body = o.list(body, token.ordered, tab, start);
       return section(
         fixNestedLists(nested ? indentLines(tab, body) : body, tab)
       );
@@ -288,7 +294,17 @@ export function markedTerminal(
       // starts, which breaks nested list indentation.
       const ownTokens = item.tokens.filter((t) => t.type !== 'list');
       const nestedLists = item.tokens.filter((t) => t.type === 'list');
-      text += parse.call(this.parser, ownTokens, !!item.loose);
+      // Tight item text has no trailing newline, so a block that follows it
+      // (code, blockquote, table, ...) would be glued to the same line
+      let prev: Token | undefined;
+      for (const t of ownTokens) {
+        const out = parse.call(this.parser, [t], !!item.loose);
+        if (prev && isInline(prev) && !isInline(t) && !text.endsWith('\n')) {
+          text += '\n';
+        }
+        text += out;
+        prev = t;
+      }
       if (text.includes('\n')) text = text.trim();
       text = transform(text);
       // Loose items are reflowed as paragraphs; tight items are bare text
@@ -635,15 +651,34 @@ function numberedPoint(n: number, max = n): string {
   return `${`${n}.`.padEnd(`${max}.`.length)} `;
 }
 
-function numberedLines(lines: string, indent: string): string {
+function numberedLines(lines: string, indent: string, start = 1): string {
   const nonEmpty = lines.split('\n').filter(identity);
-  const max = nonEmpty.filter(isOwnPoint).length;
-  return pointLines(nonEmpty, indent, (num) => numberedPoint(num, max));
+  const max = start + nonEmpty.filter(isOwnPoint).length - 1;
+  return pointLines(nonEmpty, indent, (num) =>
+    numberedPoint(start + num - 1, max)
+  );
 }
 
-function list(body: string, ordered: boolean, indent: string): string {
+function list(
+  body: string,
+  ordered: boolean,
+  indent: string,
+  start = 1
+): string {
   body = body.trim();
-  return ordered ? numberedLines(body, indent) : bulletPointLines(body, indent);
+  return ordered
+    ? numberedLines(body, indent, start)
+    : bulletPointLines(body, indent);
+}
+
+// marked sets `start` to '' for unordered lists
+function listStart(start: number | '' | undefined): number {
+  return typeof start === 'number' && Number.isFinite(start) ? start : 1;
+}
+
+// Tokens rendered without a trailing newline inside tight list items
+function isInline(token: Token): boolean {
+  return token.type === 'text' || token.type === 'checkbox';
 }
 
 function section(text: string): string {
