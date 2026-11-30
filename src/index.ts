@@ -299,7 +299,9 @@ export function markedTerminal(
       let prev: Token | undefined;
       for (const t of ownTokens) {
         const out = parse.call(this.parser, [t], !!item.loose);
-        if (prev && isInline(prev) && !isInline(t) && !text.endsWith('\n')) {
+        // Only text: a checkbox (a block token before the paragraph in
+        // loose items in marked 17) stays on the line of what follows it
+        if (prev?.type === 'text' && !isInline(t) && !text.endsWith('\n')) {
           text += '\n';
         }
         text += out;
