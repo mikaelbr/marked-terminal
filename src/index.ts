@@ -174,7 +174,7 @@ export function markedTerminal(
       // Block-level text tokens (e.g. in tight list items) carry inline tokens
       const text =
         'tokens' in token && token.tokens
-          ? this.parser.parseInline(token.tokens)
+          ? transform(this.parser.parseInline(token.tokens))
           : stripControlChars(token.text);
       return o.text(text);
     },
@@ -290,7 +290,6 @@ export function markedTerminal(
       const nestedLists = item.tokens.filter((t) => t.type === 'list');
       text += parse.call(this.parser, ownTokens, !!item.loose);
       if (text.includes('\n')) text = text.trim();
-      text = transform(text);
       // Loose items are reflowed as paragraphs; tight items are bare text
       if (
         o.reflowText &&
