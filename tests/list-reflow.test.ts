@@ -67,3 +67,41 @@ describe('Ordered list numbering', () => {
     );
   });
 });
+
+// https://github.com/mikaelbr/marked-terminal/issues/388
+describe('Ordered list start', () => {
+  const plain = (str: string) => stripTermEsc(render(str, plainOptions));
+
+  it('should start numbering at the list start', () => {
+    expect(plain('3. three\n4. four')).toBe('3. three\n4. four\n\n');
+  });
+
+  it('should start numbering at zero', () => {
+    expect(plain('0. zero\n1. one')).toBe('0. zero\n1. one\n\n');
+  });
+
+  it('should align item text to the widest number from the start', () => {
+    expect(plain('9. nine\n10. ten')).toBe('9.  nine\n10. ten\n\n');
+  });
+});
+
+// https://github.com/mikaelbr/marked-terminal/issues/388
+describe('Blocks in tight list items', () => {
+  const plain = (str: string) => stripTermEsc(render(str, plainOptions));
+
+  it('should put a code block on its own line', () => {
+    expect(plain('1. Install:\n   ```sh\n   npm i x\n   ```\n2. Run it')).toBe(
+      '1. Install:\n       npm i x\n2. Run it\n\n'
+    );
+  });
+
+  it('should put a blockquote on its own line', () => {
+    expect(plain('- a\n  > quote\n- b')).toBe('* a\n      quote\n* b\n\n');
+  });
+
+  it('should put a table on its own line', () => {
+    expect(plain('- a\n  | x |\n  |---|\n  | 1 |\n- b').split('\n')[0]).toBe(
+      '* a'
+    );
+  });
+});
