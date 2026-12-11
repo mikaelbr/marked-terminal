@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from 'node:util';
 import Table from 'cli-table3';
-import type { MarkedExtension, RendererObject, Token } from 'marked';
+import type { MarkedExtension, RendererObject, Token, Tokens } from 'marked';
 import * as emoji from 'node-emoji';
 import supportsHyperlinks from 'supports-hyperlinks';
 import { type HighlightOptions, highlight } from './highlight.ts';
@@ -152,7 +152,8 @@ export function markedTerminal(
   const tab = sanitizeTab(o.tab, defaultOptions.tab as number);
   const insertEmoji = o.emoji ? insertEmojis : identity;
   const unescapeHtml = o.unescape ? unescapeEntities : identity;
-  const transform = compose(undoColon, unescapeHtml, insertEmoji);
+  const transform = compose(undoColon, insertEmoji);
+  const plainText = compose(unescapeHtml, stripControlChars);
   const hyperlinks = o.hyperlinks ?? supportsHyperlinks.stdout;
   const images = o.images
     ? createImages(
@@ -180,7 +181,7 @@ export function markedTerminal(
       if ('tokens' in token && token.tokens) {
         return o.text(transform(this.parser.parseInline(token.tokens)));
       }
-      return o.text(stripControlChars(token.text));
+      return o.text(plainText(token.text));
     },
 
     code(token) {
@@ -410,7 +411,9 @@ export function markedTerminal(
     },
 
     codespan(token) {
-      const text = fixHardReturn(stripControlChars(token.text), o.reflowText);
+      // Entities are literal in codespans, only undo the escaping by marked
+      const clean = isEscaped(token) ? plainText : stripControlChars;
+      const text = fixHardReturn(clean(token.text), o.reflowText);
       return o.codespan(text.replace(/:/g, COLON_REPLACER));
     },
 
@@ -425,7 +428,7 @@ export function markedTerminal(
     link(token) {
       const text = this.parser.parseInline(token.tokens);
       // `text` is already rendered (and sanitized) inline content
-      const href = stripControlChars(token.href);
+      const href = plainText(token.href);
       const hasText = text && text !== href;
 
       let out = '';
@@ -446,9 +449,9 @@ export function markedTerminal(
     },
 
     image(token) {
-      const href = stripControlChars(token.href);
-      const title = stripControlChars(token.title);
-      const text = stripControlChars(token.text);
+      const href = plainText(token.href);
+      const title = token.title && plainText(token.title);
+      const text = plainText(token.text);
 
       if (typeof o.image === 'function') {
         return o.image(href, title, text);
@@ -737,11 +740,16 @@ function escapeRegExp(str: string): string {
 
 function unescapeEntities(html: string): string {
   return html
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+// marked < 15 escapes the text of codespans
+function isEscaped({ raw, text }: Tokens.Codespan): boolean {
+  return !raw.replace(/\n/g, ' ').includes(text);
 }
 
 function stripControlChars<T extends string | null | undefined>(str: T): T {
