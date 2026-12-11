@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from 'node:util';
 import Table from 'cli-table3';
-import type { MarkedExtension, RendererObject, Token } from 'marked';
+import type { MarkedExtension, RendererObject, Token, Tokens } from 'marked';
 import * as emoji from 'node-emoji';
 import supportsHyperlinks from 'supports-hyperlinks';
 import { type HighlightOptions, highlight } from './highlight.ts';
@@ -152,7 +152,8 @@ export function markedTerminal(
   const tab = sanitizeTab(o.tab, defaultOptions.tab as number);
   const insertEmoji = o.emoji ? insertEmojis : identity;
   const unescapeHtml = o.unescape ? unescapeEntities : identity;
-  const transform = compose(undoColon, unescapeHtml, insertEmoji);
+  const transform = compose(undoColon, insertEmoji);
+  const plainText = compose(unescapeHtml, stripControlChars);
   const hyperlinks = o.hyperlinks ?? supportsHyperlinks.stdout;
   const images = o.images
     ? createImages(
@@ -167,9 +168,6 @@ export function markedTerminal(
   let listMarkerWidth = 0;
   // Images can't be drawn inside table cells
   let inTable = false;
-  // marked < 17 renders the text of a loose list item with `text()` and then
-  // passes the result to `paragraph()`, which transforms it
-  let inLooseItem = false;
   const reflow = (text: string, gfm: boolean | undefined) =>
     reflowText(text, Math.max(o.width - listIndent - listMarkerWidth, 1), gfm);
 
@@ -181,10 +179,9 @@ export function markedTerminal(
     text(token) {
       // Block-level text tokens (e.g. in tight list items) carry inline tokens
       if ('tokens' in token && token.tokens) {
-        const text = this.parser.parseInline(token.tokens);
-        return o.text(inLooseItem ? text : transform(text));
+        return o.text(transform(this.parser.parseInline(token.tokens)));
       }
-      return o.text(stripControlChars(token.text));
+      return o.text(plainText(token.text));
     },
 
     code(token) {
@@ -295,10 +292,16 @@ export function markedTerminal(
       // Style only the item's own content. Nested lists are already styled,
       // and styling across newlines makes chalk insert escape codes at line
       // starts, which breaks nested list indentation.
-      const ownTokens = item.tokens.filter((t) => t.type !== 'list');
+      const ownTokens = item.tokens
+        .filter((t) => t.type !== 'list')
+        // marked < 17 has text in loose items, where later versions have
+        // paragraphs. It would render that text twice.
+        .map((t) =>
+          item.loose && t.type === 'text' && t.tokens
+            ? { ...t, type: 'paragraph' }
+            : t
+        );
       const nestedLists = item.tokens.filter((t) => t.type === 'list');
-      const outerLooseItem = inLooseItem;
-      inLooseItem = !!item.loose;
       // Tight item text has no trailing newline, so a block that follows it
       // (code, blockquote, table, ...) would be glued to the same line
       let prev: Token | undefined;
@@ -312,7 +315,6 @@ export function markedTerminal(
         text += out;
         prev = t;
       }
-      inLooseItem = outerLooseItem;
       if (text.includes('\n')) text = text.trim();
       // Loose items are reflowed as paragraphs; tight items are bare text
       if (
@@ -409,7 +411,9 @@ export function markedTerminal(
     },
 
     codespan(token) {
-      const text = fixHardReturn(stripControlChars(token.text), o.reflowText);
+      // Entities are literal in codespans, only undo the escaping by marked
+      const clean = isEscaped(token) ? plainText : stripControlChars;
+      const text = fixHardReturn(clean(token.text), o.reflowText);
       return o.codespan(text.replace(/:/g, COLON_REPLACER));
     },
 
@@ -424,7 +428,7 @@ export function markedTerminal(
     link(token) {
       const text = this.parser.parseInline(token.tokens);
       // `text` is already rendered (and sanitized) inline content
-      const href = stripControlChars(token.href);
+      const href = plainText(token.href);
       const hasText = text && text !== href;
 
       let out = '';
@@ -445,9 +449,9 @@ export function markedTerminal(
     },
 
     image(token) {
-      const href = stripControlChars(token.href);
-      const title = stripControlChars(token.title);
-      const text = stripControlChars(token.text);
+      const href = plainText(token.href);
+      const title = token.title && plainText(token.title);
+      const text = plainText(token.text);
 
       if (typeof o.image === 'function') {
         return o.image(href, title, text);
@@ -736,11 +740,16 @@ function escapeRegExp(str: string): string {
 
 function unescapeEntities(html: string): string {
   return html
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+// marked < 15 escapes the text of codespans
+function isEscaped({ raw, text }: Tokens.Codespan): boolean {
+  return !raw.replace(/\n/g, ' ').includes(text);
 }
 
 function stripControlChars<T extends string | null | undefined>(str: T): T {

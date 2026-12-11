@@ -9,6 +9,12 @@ describe('Options', () => {
     expect(render('Some :emoji:', options)).toContain(':emoji:');
   });
 
+  it('should not unescape entities', () => {
+    expect(render('a &lt; b', { ...options, unescape: false }).trim()).toBe(
+      'a &lt; b'
+    );
+  });
+
   it.each([
     ['change tabs by space size', 4, '    '],
     [

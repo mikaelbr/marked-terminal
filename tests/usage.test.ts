@@ -39,8 +39,9 @@ describe('Renderer', () => {
   });
 
   it('should not show link href twice if link and url is equal', () => {
-    const text = 'http://google.com';
-    expect(render(text, plainOptions).trim()).toBe(text);
+    for (const text of ['http://google.com', 'http://google.com/?a=b&c=d']) {
+      expect(render(text, plainOptions).trim()).toBe(text);
+    }
   });
 
   it('should render html as html', () => {
@@ -75,6 +76,31 @@ describe('Renderer', () => {
 
   it('should not translate emojis inside codespans in loose list items', () => {
     expect(render('- x\n\n  Some `:+1:`', plainOptions)).toContain(':+1:');
+  });
+
+  it('should unescape entities only once', () => {
+    expect(render('a &amp;lt; b', plainOptions).trim()).toBe('a &lt; b');
+    expect(render('a \\&lt; b', plainOptions).trim()).toBe('a &lt; b');
+  });
+
+  it('should unescape entities in links and images', () => {
+    expect(render('[x](http://x.com/?a=b&amp;c=d)', plainOptions).trim()).toBe(
+      'x (http://x.com/?a=b&c=d)'
+    );
+    expect(
+      render('![a &amp; b](c&amp;d "e &amp; f")', plainOptions).trim()
+    ).toBe('![a & b – e & f](c&d)');
+  });
+
+  it('should not unescape entities inside codespans', () => {
+    expect(render('Write `&lt;` for &lt;', plainOptions).trim()).toBe(
+      'Write &lt; for <'
+    );
+    expect(render('`<\n&lt;`', plainOptions).trim()).toBe('< &lt;');
+    expect(render('- x\n\n  `&lt;`', plainOptions)).toContain('&lt;');
+    expect(render('| `&lt;` |\n|---|\n| `&gt;` |', plainOptions)).toMatch(
+      /&lt;.*&gt;/s
+    );
   });
 
   it('should not translate emojis inside codespans', () => {
