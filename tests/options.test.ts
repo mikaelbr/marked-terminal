@@ -61,6 +61,23 @@ describe('Options', () => {
       );
     });
 
+    it('should keep the hyperlink whole when reflowing', () => {
+      const reflow = { ...options, hyperlinks: true, reflowText: true };
+      const url = 'https://example.com/a,(b)';
+      expect(
+        render(`See [the docs](<${url}>) for more info`, {
+          ...reflow,
+          width: 20
+        })
+      ).toBe(
+        `See \u001B]8;;${url}\u0007the docs\u001B]8;;\u0007 for\nmore info\n\n`
+      );
+      // The text ends at the width, so nothing but the end of the link is left
+      expect(render('<https://example.com/>', { ...reflow, width: 10 })).toBe(
+        '\u001B]8;;https://example.com/\u0007https://ex\nample.com/\u001B]8;;\u0007\n\n'
+      );
+    });
+
     it('should render the url as link text when there is no text', () => {
       expect(
         render('<https://github.com>', { ...options, hyperlinks: true })
