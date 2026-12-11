@@ -167,9 +167,6 @@ export function markedTerminal(
   let listMarkerWidth = 0;
   // Images can't be drawn inside table cells
   let inTable = false;
-  // marked < 17 renders the text of a loose list item with `text()` and then
-  // passes the result to `paragraph()`, which transforms it
-  let inLooseItem = false;
   const reflow = (text: string, gfm: boolean | undefined) =>
     reflowText(text, Math.max(o.width - listIndent - listMarkerWidth, 1), gfm);
 
@@ -181,8 +178,7 @@ export function markedTerminal(
     text(token) {
       // Block-level text tokens (e.g. in tight list items) carry inline tokens
       if ('tokens' in token && token.tokens) {
-        const text = this.parser.parseInline(token.tokens);
-        return o.text(inLooseItem ? text : transform(text));
+        return o.text(transform(this.parser.parseInline(token.tokens)));
       }
       return o.text(stripControlChars(token.text));
     },
@@ -295,10 +291,16 @@ export function markedTerminal(
       // Style only the item's own content. Nested lists are already styled,
       // and styling across newlines makes chalk insert escape codes at line
       // starts, which breaks nested list indentation.
-      const ownTokens = item.tokens.filter((t) => t.type !== 'list');
+      const ownTokens = item.tokens
+        .filter((t) => t.type !== 'list')
+        // marked < 17 has text in loose items, where later versions have
+        // paragraphs. It would render that text twice.
+        .map((t) =>
+          item.loose && t.type === 'text' && t.tokens
+            ? { ...t, type: 'paragraph' }
+            : t
+        );
       const nestedLists = item.tokens.filter((t) => t.type === 'list');
-      const outerLooseItem = inLooseItem;
-      inLooseItem = !!item.loose;
       // Tight item text has no trailing newline, so a block that follows it
       // (code, blockquote, table, ...) would be glued to the same line
       let prev: Token | undefined;
@@ -312,7 +314,6 @@ export function markedTerminal(
         text += out;
         prev = t;
       }
-      inLooseItem = outerLooseItem;
       if (text.includes('\n')) text = text.trim();
       // Loose items are reflowed as paragraphs; tight items are bare text
       if (
