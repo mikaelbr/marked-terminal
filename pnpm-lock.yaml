@@ -179,8 +179,8 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0
       supports-hyperlinks:
-        specifier: ^5.0.0
-        version: 5.0.0
+        specifier: ^5.1.0
+        version: 5.1.0
       supports-terminal-graphics:
         specifier: ^0.1.0
         version: 0.1.0
@@ -911,6 +911,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -1327,8 +1328,8 @@ packages:
     resolution: {integrity: sha512-/zyImLdxhdygBIaVX0xTlQhKaCDLCrm665aqHk8xqK/Pa6k61fL6gwQGQq1k31yNyz6x55PppQgF2DMyPQa5xw==}
     engines: {node: '>=22'}
 
-  supports-hyperlinks@5.0.0:
-    resolution: {integrity: sha512-+pKvWs0acYGnQAmn6UREXABwb/fsQfmGQgB/QnRP874122adqN0hvXZlOtT33czD77w3xNqmhSyY2jxoVgcTpg==}
+  supports-hyperlinks@5.1.0:
+    resolution: {integrity: sha512-luhJnTBpAkuVvopeND9DaowebfamxfILjbaRSKhl/OD8xEmgsS0UND8gOglJmMDwHvWNoWKFmOdvjwFaw4cnUw==}
     engines: {node: '>=22'}
 
   supports-terminal-graphics@0.1.0:
@@ -2526,7 +2527,7 @@ snapshots:
 
   supports-color@11.0.0: {}
 
-  supports-hyperlinks@5.0.0:
+  supports-hyperlinks@5.1.0:
     dependencies:
       has-flag: 5.0.1
       supports-color: 11.0.0
