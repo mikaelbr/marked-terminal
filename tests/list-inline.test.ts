@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TerminalRendererOptions } from '../src/index.ts';
-import { identity, render, stripTermEsc } from './helpers.ts';
+import { identity, plainOptions, render, stripTermEsc } from './helpers.ts';
 
 const debugOptions: TerminalRendererOptions = {
   strong: (text) => `[STRONG:${text}]`,
@@ -50,6 +50,13 @@ describe('Inline formatting in lists', () => {
   it('should render inline formatting in nested list items', () => {
     expect(markup('* **outer**\n    * _inner_')).toBe(
       '* [STRONG:outer]\n    * [EM:inner]\n\n'
+    );
+  });
+
+  it('should keep inline styles in loose list items', () => {
+    const strong = (text: string) => `\u001b[1m${text}\u001b[22m`;
+    expect(render('* **bold**\n\n* text', { ...plainOptions, strong })).toBe(
+      `* ${strong('bold')}\n* text\n\n`
     );
   });
 
