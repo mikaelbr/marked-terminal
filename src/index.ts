@@ -490,15 +490,17 @@ function reflowText(
   const reflowed: string[] = [];
 
   for (const section of sections) {
-    // Split the section by escape codes so that we can
-    // deal with them separately.
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching ANSI escapes
-    const fragments = section.split(/(\u001b\[(?:\d{1,3})(?:;\d{1,3})*m)/g);
+    // Split the section by escape codes (styles and hyperlinks) so that
+    // we can deal with them separately.
+    const fragments = section.split(
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: matching ANSI escapes
+      /(\u001b\[(?:\d{1,3})(?:;\d{1,3})*m|\u001b\]8;;[^\u0007]*\u0007)/g
+    );
     let column = 0;
     let currentLine = '';
     let lastWasEscapeChar = false;
 
-    for (const fragment of fragments) {
+    for (const [i, fragment] of fragments.entries()) {
       if (fragment === '') {
         lastWasEscapeChar = false;
         continue;
@@ -506,7 +508,7 @@ function reflowText(
 
       // This is an escape code - leave it whole and
       // move to the next fragment.
-      if (!textLength(fragment)) {
+      if (i % 2 || !textLength(fragment)) {
         currentLine += fragment;
         lastWasEscapeChar = true;
         continue;
@@ -565,6 +567,11 @@ function reflowText(
       }
     }
 
+    // Escape codes alone don't make a line, they end the style or hyperlink
+    // of the last one
+    if (!textLength(currentLine)) {
+      currentLine = (reflowed.pop() ?? '') + currentLine;
+    }
     if (textLength(currentLine)) reflowed.push(currentLine);
   }
 
