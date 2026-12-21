@@ -55,16 +55,16 @@
     "emphasize": "^7.0.0",
     "image-dimensions": "^2.6.0",
     "node-emoji": "^2.2.0",
-    "supports-hyperlinks": "^5.0.0",
+    "supports-hyperlinks": "^5.1.0",
     "supports-terminal-graphics": "^0.1.0",
     "terminal-image": "^5.0.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
-    "@types/node": "^26.6.11",
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
     "marked": "^18.4.0",
-    "tsdown": "^0.23.8",
-    "typescript": "^7.0.2",
+    "tsdown": "^0.23.11",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }
