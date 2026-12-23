@@ -229,6 +229,12 @@ describe('Renderer', () => {
     expect(markup('*a  \nb  \nc*')).toBe('a\nb\nc\n\n');
   });
 
+  it('should not add line breaks in emphasis without a hard break', () => {
+    const text = '*a\nb* c';
+    expect(markup(text)).toBe('a b c\n\n');
+    expect(stripTermEsc(render(text, plainOptions))).toBe('a\nb c\n\n');
+  });
+
   it('should break lines in list items that are not reflowed', () => {
     expect(markup('* a  \n  b  \n  c\n  > q')).toBe(
       '* a\n  b\n  c\n      q\n\n'
