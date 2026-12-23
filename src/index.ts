@@ -317,11 +317,13 @@ export function markedTerminal(
       }
       if (text.includes('\n')) text = text.trim();
       // Loose items are reflowed as paragraphs; tight items are bare text
-      if (
-        o.reflowText &&
-        ownTokens.every((t) => t.type === 'text' || t.type === 'checkbox')
-      ) {
-        text = reflow(text, this.options.gfm);
+      if (o.reflowText) {
+        // Items with other blocks aren't reflowed, only break them
+        text = ownTokens.every(
+          (t) => t.type === 'text' || t.type === 'checkbox'
+        )
+          ? reflow(text, this.options.gfm)
+          : text.replaceAll(HARD_RETURN, '\n');
       }
 
       const nested = parse.call(this.parser, nestedLists).trimEnd();

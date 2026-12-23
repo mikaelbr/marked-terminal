@@ -214,6 +214,12 @@ describe('Renderer', () => {
     );
   });
 
+  it('should break lines in list items that are not reflowed', () => {
+    expect(markup('* a  \n  b  \n  c\n  > q')).toBe(
+      '* a\n  b\n  c\n      q\n\n'
+    );
+  });
+
   it('should render ordered and unordered list with same newlines', () => {
     expect(listMarkup('* ul item\n* ul item')).toBe('* ul item\n* ul item\n\n');
     expect(listMarkup('1. ol item\n2. ol item')).toBe(
