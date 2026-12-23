@@ -24,7 +24,9 @@ export function style(format: Format): StyleFn {
   return (text) =>
     shouldColorize()
       ? text
-          .split(/(\r?\n)/)
+          // A lone \r marks a hard break to be reflowed. reset stays around it,
+          // or it would cancel the styles inside on the next line.
+          .split(format === 'reset' ? /(\r?\n)/ : /(\r?\n|\r)/)
           .map((part, i) =>
             i % 2 ? part : styleText(format, part, { validateStream: false })
           )
