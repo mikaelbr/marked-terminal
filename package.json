@@ -1,6 +1,6 @@
 {
   "name": "marked-terminal",
-  "version": "7.3.0",
+  "version": "8.0.4",
   "description": "A custom renderer for marked to output Markdown to the terminal",
   "keywords": [
     "marked",
