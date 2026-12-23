@@ -62,7 +62,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@types/node": "^26.6.12",
-    "marked": "^18.4.2",
+    "marked": "^18.4.4",
     "tsdown": "^0.23.11",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
