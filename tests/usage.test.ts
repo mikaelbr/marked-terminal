@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TerminalRendererOptions } from '../src/index.ts';
 import { plainOptions, render, stripTermEsc } from './helpers.ts';
 
@@ -212,6 +212,17 @@ describe('Renderer', () => {
     expect(markup('Now  \nis    \nthe<br />time\n', true)).toBe(
       'Now\nis\nthe\ntime\n\n'
     );
+  });
+
+  it('should end and restart default styles at a hard line break', () => {
+    vi.stubEnv('FORCE_COLOR', '1');
+    const bold = (str: string) => `\u001b[1m${str}\u001b[22m`;
+    const reset = (str: string) => `\u001b[0m${str}\u001b[0m`;
+    expect(render('* **a  \n  b**', { reflowText: true })).toBe(
+      `* ${reset(bold('a'))}\n  ${reset(bold('b'))}\n\n`
+    );
+    expect(render('a  \nb', { reflowText: true })).toBe(`${reset('a\nb')}\n\n`);
+    vi.unstubAllEnvs();
   });
 
   it('should break lines in list items that are not reflowed', () => {
