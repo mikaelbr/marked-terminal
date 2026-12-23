@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TerminalRendererOptions } from '../src/index.ts';
 import { plainOptions, render, stripTermEsc } from './helpers.ts';
 
@@ -38,6 +38,70 @@ describe('Reflow text in lists', () => {
     ).toBe(
       '* outer item with quite long\n  text here\n' +
         '    * nested item with quite\n      long text here\n\n'
+    );
+  });
+});
+
+describe('Styles that wrap in lists', () => {
+  const ESC = '\u001b[';
+  const underline = (str: string) => `${ESC}4m${str}${ESC}24m`;
+  const red = (str: string) => `${ESC}38;5;9m${str}${ESC}39m`;
+  const options = { ...reflowOptions, width: 20, strong: underline, em: red };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('should start a style on the line of its first word', () => {
+    expect(render('* See this long **underlined** word', options)).toBe(
+      `* See this long \n  ${underline('underlined')} word\n\n`
+    );
+  });
+
+  it('should not style the indentation when a style wraps', () => {
+    expect(render('* See **some words that wrap** here', options)).toBe(
+      `* See ${underline('some words')}\n  ${underline('that wrap')} here\n\n`
+    );
+  });
+
+  it('should wrap nested styles', () => {
+    expect(render('* See **some *words that* wrap** here', options)).toBe(
+      `* See ${underline(`some ${red('words')}`)}\n` +
+        `  ${underline(`${red('that')} wrap`)} here\n\n`
+    );
+  });
+
+  it('should end a style at a hard line break', () => {
+    expect(render('* See **some  \n  words** here', options)).toBe(
+      `* See ${underline('some')}\n  ${underline('words')} here\n\n`
+    );
+  });
+
+  it('should start a hyperlink on the line of its first word', () => {
+    expect(
+      render('* See this long [hyperlinks](http://x.y) word', {
+        ...options,
+        hyperlinks: true,
+        href: underline
+      })
+    ).toBe(
+      '* See this long \n' +
+        `  \u001b]8;;http://x.y\u0007${underline('hyperlinks')}\u001b]8;;\u0007 word\n\n`
+    );
+  });
+
+  it('should keep the style of all lines with the default styles', () => {
+    vi.stubEnv('FORCE_COLOR', '1');
+    const bold = (str: string) => `${ESC}1m${str}${ESC}22m`;
+    const reset = (str: string) => `${ESC}0m${str}${ESC}0m`;
+    expect(
+      render('* See **some words that wrap** here', {
+        reflowText: true,
+        width: 20
+      })
+    ).toBe(
+      `* ${reset(`See ${bold('some words')}`)}\n` +
+        `  ${reset(`${bold('that wrap')} here`)}\n\n`
     );
   });
 });
