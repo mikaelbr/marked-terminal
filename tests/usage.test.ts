@@ -225,6 +225,10 @@ describe('Renderer', () => {
     vi.unstubAllEnvs();
   });
 
+  it('should preserve line breaks in emphasis', () => {
+    expect(markup('*a  \nb  \nc*')).toBe('a\nb\nc\n\n');
+  });
+
   it('should break lines in list items that are not reflowed', () => {
     expect(markup('* a  \n  b  \n  c\n  > q')).toBe(
       '* a\n  b\n  c\n      q\n\n'

@@ -408,8 +408,7 @@ export function markedTerminal(
     },
 
     em(token) {
-      const text = this.parser.parseInline(token.tokens);
-      return o.em(fixHardReturn(text, o.reflowText));
+      return o.em(this.parser.parseInline(token.tokens));
     },
 
     codespan(token) {
