@@ -1,4 +1,5 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -92,6 +93,29 @@ describe('loadImage', () => {
     ).toBeUndefined();
   });
 
+  it('should not load directories', async () => {
+    expect(await loadImage('.', load)).toBeUndefined();
+  });
+
+  // Devices and FIFOs report a size of 0, but reading them never ends
+  it.skipIf(!existsSync('/dev/zero'))(
+    'should not read devices',
+    async () => {
+      expect(await loadImage('/dev/zero', load)).toBeUndefined();
+      expect(await loadImage('file:///dev/zero', load)).toBeUndefined();
+    },
+    2000
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'should not wait on FIFOs',
+    async () => {
+      execFileSync('mkfifo', [join(baseDir, 'fifo.png')]);
+      expect(await loadImage('fifo.png', load)).toBeUndefined();
+    },
+    2000
+  );
+
   it('should not fetch remote images unless allowed', async () => {
     const fetch = vi.fn(async () => new Response(new Uint8Array(PNG)));
     vi.stubGlobal('fetch', fetch);
@@ -106,6 +130,26 @@ describe('loadImage', () => {
     expect(
       await loadImage('https://example.com/a.png', remote)
     ).toBeUndefined();
+  });
+
+  it('should stop reading remote images larger than maxBytes', async () => {
+    let sent = 0;
+    // Endless chunked body without a content-length
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 512;
+        controller.enqueue(new Uint8Array(512));
+      }
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body))
+    );
+    const remote = { ...load, remote: true };
+    expect(
+      await loadImage('https://example.com/a.png', remote)
+    ).toBeUndefined();
+    expect(sent).toBeLessThan(4096);
   });
 
   it('should not load other URL schemes', async () => {

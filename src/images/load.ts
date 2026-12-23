@@ -1,4 +1,5 @@
-import { readFile, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { open, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,10 +34,45 @@ export async function loadImage(
     const path = /^file:/i.test(href)
       ? fileURLToPath(href)
       : resolve(options.baseDir, decodeURI(href));
-    if ((await stat(path)).size > options.maxBytes) return undefined;
-    return await readFile(path);
+    return await readLocalFile(path, options.maxBytes);
   } catch {
     return undefined;
+  }
+}
+
+// Don't block on FIFOs. Not defined on Windows, which has no FIFOs.
+const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
+
+/**
+ * Read a regular file of at most `maxBytes`. Devices, FIFOs and procfs
+ * files report a size of 0 but can be endless, so only regular files are
+ * read, and never more than `maxBytes`, whatever their size claims.
+ */
+async function readLocalFile(
+  path: string,
+  maxBytes: number
+): Promise<Uint8Array | undefined> {
+  // Opening a FIFO waits for a writer, so check before opening too.
+  if (!(await stat(path)).isFile()) return undefined;
+  const file = await open(path, OPEN_FLAGS);
+  try {
+    const info = await file.stat();
+    if (!info.isFile() || info.size > maxBytes) return undefined;
+    // One byte extra to notice a file that has grown past the limit.
+    const buffer = Buffer.alloc(Math.min(info.size, maxBytes) + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const { bytesRead } = await file.read(
+        buffer,
+        length,
+        buffer.length - length
+      );
+      if (bytesRead === 0) break;
+      length += bytesRead;
+    }
+    return length > maxBytes ? undefined : buffer.subarray(0, length);
+  } finally {
+    await file.close();
   }
 }
 
@@ -58,6 +94,30 @@ async function fetchImage(
     await response.body?.cancel();
     return undefined;
   }
-  const data = new Uint8Array(await response.arrayBuffer());
-  return data.length > maxBytes ? undefined : data;
+  return await readBody(response, maxBytes);
+}
+
+/**
+ * Read a response body of at most `maxBytes`, stopping as soon as it is
+ * larger. `content-length` can be missing or wrong, so it isn't trusted.
+ */
+async function readBody(
+  response: Response,
+  maxBytes: number
+): Promise<Uint8Array | undefined> {
+  if (!response.body) return new Uint8Array();
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > maxBytes) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, length);
 }
