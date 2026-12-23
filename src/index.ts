@@ -1,4 +1,4 @@
-import { stripVTControlCharacters } from 'node:util';
+import { inspect, stripVTControlCharacters } from 'node:util';
 import Table from 'cli-table3';
 import type { MarkedExtension, RendererObject, Token, Tokens } from 'marked';
 import * as emoji from 'node-emoji';
@@ -476,6 +476,76 @@ export function markedTerminal(
   };
 }
 
+// Matches escape codes for styles and hyperlinks
+const ESCAPE_CODE_RE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching ANSI escapes
+  /(\u001b\[(?:\d{1,3})(?:;\d{1,3})*m|\u001b\]8;;[^\u0007]*\u0007)/g;
+const HYPERLINK_START = '\u001b]8;;';
+
+// The code that ends each style, by the code that starts it. 38 and 48 are
+// extended colors (`38;5;n` and `38;2;r;g;b`), which `inspect` doesn't list.
+const STYLE_ENDS = new Map(
+  [...Object.values(inspect.colors), [38, 39], [48, 49]].map(
+    (pair) => pair as [start: number, end: number]
+  )
+);
+STYLE_ENDS.delete(0); // reset
+
+// Splits `\u001b[1;38;5;9m` into the styles `1` and `38;5;9`
+function styleCodes(escapeCode: string): string[] {
+  if (escapeCode.startsWith(HYPERLINK_START)) return [];
+  return escapeCode.match(/[34]8;(?:5;\d+|2(?:;\d+){3})|\d+/g) ?? [];
+}
+
+// Whether the escape code does nothing but start styles or a hyperlink
+function isStartCode(escapeCode: string): boolean {
+  if (escapeCode.startsWith(HYPERLINK_START)) {
+    return escapeCode !== `${HYPERLINK_START}\u0007`;
+  }
+  return styleCodes(escapeCode).every((c) =>
+    STYLE_ENDS.has(Number.parseInt(c, 10))
+  );
+}
+
+// Styles that wrap are ended at the end of the line and started again on the
+// next one. Otherwise they would style the indentation that is added later,
+// or be lost when an outer style is applied per line.
+function wrapStyles(lines: string[]): string[] {
+  let active: { code: string; end: number }[] = [];
+  let moved = '';
+
+  return lines.map((line, i) => {
+    // What starts at the end of a line belongs to the first word of the next
+    const parts = line.split(ESCAPE_CODE_RE);
+    let last = parts.length - 1;
+    if (i < lines.length - 1) {
+      while (last > 0 && !parts[last] && isStartCode(parts[last - 1] ?? '')) {
+        last -= 2;
+      }
+    }
+    const content = moved + parts.slice(0, last + 1).join('');
+    moved = parts.slice(last + 1).join('');
+
+    const starts = active.map(({ code }) => `\u001b[${code}m`).join('');
+    for (const code of (content.match(ESCAPE_CODE_RE) ?? []).flatMap(
+      styleCodes
+    )) {
+      const number = Number.parseInt(code, 10);
+      const end = STYLE_ENDS.get(number);
+      active = active.filter((style) =>
+        end ? style.code !== code : number !== 0 && style.end !== number
+      );
+      if (end) active.push({ code, end });
+    }
+    const ends = [...new Set(active.map(({ end }) => end))]
+      .reverse()
+      .map((end) => `\u001b[${end}m`)
+      .join('');
+
+    return starts + content + ends;
+  });
+}
+
 // Munge \n's and spaces in "text" so that the number of
 // characters between \n's is less than or equal to "width".
 function reflowText(
@@ -492,10 +562,7 @@ function reflowText(
   for (const section of sections) {
     // Split the section by escape codes (styles and hyperlinks) so that
     // we can deal with them separately.
-    const fragments = section.split(
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: matching ANSI escapes
-      /(\u001b\[(?:\d{1,3})(?:;\d{1,3})*m|\u001b\]8;;[^\u0007]*\u0007)/g
-    );
+    const fragments = section.split(ESCAPE_CODE_RE);
     let column = 0;
     let currentLine = '';
     let lastWasEscapeChar = false;
@@ -575,7 +642,7 @@ function reflowText(
     if (textLength(currentLine)) reflowed.push(currentLine);
   }
 
-  return reflowed.join('\n');
+  return wrapStyles(reflowed).join('\n');
 }
 
 function indentLines(indent: string, text: string): string {
