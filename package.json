@@ -60,7 +60,7 @@
     "terminal-image": "^5.0.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^26.6.12",
     "marked": "^18.4.4",
     "tsdown": "^0.23.11",
