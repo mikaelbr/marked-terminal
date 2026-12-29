@@ -139,6 +139,24 @@ describe('Renderer', () => {
     expect(rows[0]).toBe(rows[1]);
   });
 
+  it('should keep table cells with images in their row', () => {
+    const output = stripTermEsc(
+      render(
+        '| ![h](h.png) | b |\n|---|---|\n| ![a](a.png) and text | x |\n| [![c](c.png)](url) | y |',
+        { ...plainOptions, hyperlinks: false }
+      )
+    );
+    const cells = output
+      .split('\n')
+      .filter((line) => line.startsWith('│'))
+      .map((line) => line.split('│').map((cell) => cell.trim()));
+    expect(cells).toEqual([
+      ['', '![h](h.png)', 'b', ''],
+      ['', '![a](a.png) and text', 'x', ''],
+      ['', '![c](c.png) (url)', 'y', '']
+    ]);
+  });
+
   it('should reflow tables to fit within width', () => {
     const text =
       'Usage | Syntax\n------|-------\nGeneral |`$ shell <CommandParam>`';

@@ -397,7 +397,9 @@ export function markedTerminal(
       inTable = true;
       const text = this.parser.parseInline(token.tokens);
       inTable = false;
-      return text + TABLE_CELL_SPLIT;
+      // Rows are split by line, so a cell can't contain line breaks (images
+      // are rendered with one after them)
+      return text.replace(/\s*\n\s*/g, ' ').trimEnd() + TABLE_CELL_SPLIT;
     },
 
     // span level renderer
